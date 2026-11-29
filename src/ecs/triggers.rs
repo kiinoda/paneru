@@ -199,6 +199,21 @@ pub(super) fn front_switched_trigger(
         if let Ok(focused_id) = app.focused_window_id().inspect_err(|err| {
             warn!("can not get current focus: {err}");
         }) {
+            // The app's key window lives on another Space. This happens when
+            // switching to an empty Desktop: macOS activates Finder (or the
+            // last app) there, whose key window is elsewhere. Following it
+            // would yank the user back to that Space, so leave focus alone.
+            // Asks only the WindowServer, never the application.
+            if window_manager
+                .windows_on_screen()
+                .is_some_and(|on_screen| !on_screen.contains(&focused_id))
+            {
+                debug!(
+                    "'{}' took the front with window {focused_id}, which is not on screen; ignoring.",
+                    process.name()
+                );
+                continue;
+            }
             if let Some(point) = window_manager.cursor_position()
                 && window_manager
                     .find_window_at_point(&point)
