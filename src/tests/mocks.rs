@@ -253,6 +253,23 @@ impl MockState {
         }
     }
 
+    /// Makes `id` its application's key window and reports only the front
+    /// switch, without a `WindowFocused` event, like macOS activating an app
+    /// whose key window is on another Space.
+    pub fn front_switch_to(&self, id: WinID) {
+        let mut inner = self.inner.force_write();
+        let Some(pid) = inner.windows.get(&id).map(|window| window.pid) else {
+            return;
+        };
+        if let Some(app) = inner.apps.get_mut(&pid) {
+            app.focused_window_id = Some(id);
+            let psn = app.psn;
+            inner
+                .event_queue
+                .push_back(Event::ApplicationFrontSwitched { psn });
+        }
+    }
+
     pub fn focus_window(&self, id: WinID) {
         let mut inner = self.inner.force_write();
         if let Some(win) = inner.windows.get(&id) {

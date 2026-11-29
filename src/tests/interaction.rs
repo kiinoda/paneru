@@ -5797,3 +5797,54 @@ fn window_removal_clears_despawned_entity_from_all_strips() {
         "despawning a window must remove it from every strip (duplicate_strip={duplicate_strip:?}, still present in {remaining:?})"
     );
 }
+
+/// Switching to an empty Desktop makes macOS activate an app (often Finder)
+/// whose key window is on another Space. That front switch must not pull
+/// focus — and with it the Space — over to the off-screen window.
+#[test]
+fn test_front_switch_to_off_screen_window_is_ignored() {
+    let commands = vec![
+        Event::MenuOpened { window_id: 0 }, // 0
+        Event::Command {
+            command: Command::PrintState,
+        }, // 1
+        Event::Command {
+            command: Command::PrintState,
+        }, // 2
+    ];
+
+    TestHarness::new()
+        .with_windows(3)
+        .on_iteration(0, |_world, state| {
+            state.window_visible(2, false);
+            state.front_switch_to(2);
+        })
+        .on_iteration(2, |world, _state| {
+            assert_focused!(world, 0);
+        })
+        .run(commands);
+}
+
+/// Control for the test above: an on-screen key window is still followed.
+#[test]
+fn test_front_switch_to_on_screen_window_is_followed() {
+    let commands = vec![
+        Event::MenuOpened { window_id: 0 }, // 0
+        Event::Command {
+            command: Command::PrintState,
+        }, // 1
+        Event::Command {
+            command: Command::PrintState,
+        }, // 2
+    ];
+
+    TestHarness::new()
+        .with_windows(3)
+        .on_iteration(0, |_world, state| {
+            state.front_switch_to(2);
+        })
+        .on_iteration(2, |world, _state| {
+            assert_focused!(world, 2);
+        })
+        .run(commands);
+}
