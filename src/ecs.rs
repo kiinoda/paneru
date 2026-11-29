@@ -683,10 +683,13 @@ pub struct RetryFrontSwitch(pub Entity);
 /// Attached to a window after a keyboard focus request to verify whether the
 /// application accepted or rejected focus once the settle [`Timeout`] completes.
 /// `asked_again` is set once the request has been repeated for an application
-/// that had not answered the first one.
+/// that had not answered the first one. `reclaimed` is set once focus has been
+/// taken back from another application that grabbed the front while the
+/// request was settling (see `front_switched_trigger`).
 #[derive(Component, Default)]
 pub struct VerifyFocus {
     pub asked_again: bool,
+    pub reclaimed: bool,
 }
 
 #[derive(Component)]
