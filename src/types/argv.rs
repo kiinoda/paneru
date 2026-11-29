@@ -52,6 +52,7 @@ pub fn parse_command(argv: &[&str]) -> Result<Command> {
         "showmenu" if argv.len() == 1 => Command::MenuBar(true),
         "hidemenu" if argv.len() == 1 => Command::MenuBar(false),
         "overview" if argv.len() == 1 => Command::Overview,
+        "call" if argv.len() == 2 => Command::Call(argv[1].to_string()),
         _ => return Err(ParseError::new(format!("unhandled command '{argv:?}'"))),
     })
 }
@@ -305,6 +306,7 @@ impl Command {
                 vec![if *enabled { "showmenu" } else { "hidemenu" }.to_string()]
             }
             Command::Overview => vec!["overview".to_string()],
+            Command::Call(name) => vec!["call".to_string(), name.clone()],
             Command::Lua(_) | Command::Layout(_) => return None,
         };
         Some(argv)
@@ -549,6 +551,18 @@ mod tests {
             parse_command(&["window", "displaymove", "2"]).unwrap(),
             Command::Window(Operation::ToDisplay(2, MoveFocus::Follow))
         );
+    }
+
+    #[test]
+    fn call_takes_exactly_one_name_and_round_trips() {
+        let command = parse_command(&["call", "fn_tap_expired"]).unwrap();
+        assert_eq!(command, Command::Call("fn_tap_expired".to_string()));
+        assert_eq!(
+            command.to_argv(),
+            Some(vec!["call".to_string(), "fn_tap_expired".to_string()])
+        );
+        assert!(parse_command(&["call"]).is_err());
+        assert!(parse_command(&["call", "a", "b"]).is_err());
     }
 
     #[test]

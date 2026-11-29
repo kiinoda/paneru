@@ -101,6 +101,9 @@ pub(super) struct Registry {
     pub(super) binds: Vec<Value>,
     /// Chords parallel to `binds`, for publishing to the event-tap registry.
     pub(super) keybinds: Vec<LuaKeybind>,
+    /// `paneru.command` names and the `binds` id of their handler, for
+    /// `paneru send-cmd call <name>`.
+    pub(super) commands: Vec<(String, u32)>,
 }
 
 /// Shared handle to the [`Registry`], captured by the registration closures and
@@ -196,6 +199,12 @@ impl LuaRuntime {
     /// publishing to the event-tap registry.
     pub fn published_keybinds(&self) -> Vec<LuaKeybind> {
         self.registry.borrow().keybinds.clone()
+    }
+
+    /// The `(name, id)` commands registered with `paneru.command`, for
+    /// `paneru send-cmd call <name>`.
+    pub fn published_commands(&self) -> Vec<(String, u32)> {
+        self.registry.borrow().commands.clone()
     }
 
     /// The `Config` the script declared via `paneru.setup{...}`, or `None` if it
@@ -510,6 +519,37 @@ mod tests {
         let (_, modifiers, id) = binds[0];
         assert_eq!(modifiers, Modifiers::ALT);
         assert_eq!(id, 1);
+    }
+
+    #[test]
+    fn command_registers_named_handler_sharing_bind_ids() {
+        let world = TestWorld::default();
+        let runtime = world
+            .runtime(
+                r#"paneru.bind("alt - j", "window focus east")
+                paneru.command("tap", function() end)
+                paneru.command("tap", "window focus west")"#,
+            )
+            .unwrap();
+        assert_eq!(runtime.published_keybinds().len(), 1);
+        // Re-registering a name replaces it; ids continue after the bind.
+        assert_eq!(runtime.published_commands(), vec![("tap".to_string(), 3)]);
+    }
+
+    #[test]
+    fn command_rejects_bad_names_and_handlers() {
+        let world = TestWorld::default();
+        assert!(
+            world
+                .runtime(r#"paneru.command("", function() end)"#)
+                .is_err()
+        );
+        assert!(
+            world
+                .runtime(r#"paneru.command("a b", function() end)"#)
+                .is_err()
+        );
+        assert!(world.runtime(r#"paneru.command("ok", 42)"#).is_err());
     }
 
     #[test]
