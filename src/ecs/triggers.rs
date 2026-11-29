@@ -19,6 +19,7 @@ use super::{
     ActiveDisplayMarker, BProcess, FloatsWhenRestored, FocusedMarker, FreshMarker,
     MissionControlActive, OpenedFrom, PreviousManagedStrip, RetryFrontSwitch,
     SelectedVirtualMarker, SpawnWindowTrigger, StrayFocusEvent, SystemTheme, Timeout, Unmanaged,
+    VerifyFocus,
 };
 use crate::config::Config;
 use crate::ecs::focus::FocusHistory;
@@ -165,6 +166,7 @@ pub(super) fn front_switched_trigger(
     mut messages: MessageReader<Event>,
     processes: Query<(&BProcess, &Children)>,
     applications: Query<&Application>,
+    mut verifying: Query<(Entity, &ChildOf, &Timeout, &mut VerifyFocus)>,
     window_manager: Res<WindowManager>,
     mut config: GlobalState,
     mut commands: Commands,
@@ -195,6 +197,25 @@ pub(super) fn front_switched_trigger(
         };
 
         debug!("front switching process: {}", process.name());
+
+        // A keyboard focus request is still settling on a window of another
+        // application, yet this one grabbed the front. Chromium-based apps do
+        // this when they act on a key-window event late, after focus already
+        // moved on, and pull focus straight back. Ignore the switch and ask
+        // for the requested window again, once per request.
+        if let Some((target, _, _, mut verify)) =
+            verifying.iter_mut().find(|(_, child_of, timeout, verify)| {
+                !timeout.timer.is_finished() && !verify.reclaimed && child_of.parent() != app_entity
+            })
+        {
+            verify.reclaimed = true;
+            debug!(
+                "'{}' took the front while focus on {target} was settling; reclaiming.",
+                process.name()
+            );
+            commands.focus_entity(target, true);
+            continue;
+        }
 
         if let Ok(focused_id) = app.focused_window_id().inspect_err(|err| {
             warn!("can not get current focus: {err}");
