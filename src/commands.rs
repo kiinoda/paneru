@@ -185,7 +185,8 @@ fn cancel_resize_intent(
                     | Operation::FullWidth,
                 )
                 | Command::PrintState
-                | Command::Lua(_) => false,
+                | Command::Lua(_)
+                | Command::Call(_) => false,
                 Command::Layout(ops) => ops.iter().any(|op| {
                     !matches!(
                         op,

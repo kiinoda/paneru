@@ -82,6 +82,28 @@ paneru.setup {
 }
 ```
 
+### Named Commands (`paneru.command`)
+
+`paneru.command(name, handler)` registers a handler under a name instead of a
+chord. External tools run it over the socket with `paneru send-cmd call <name>`,
+which makes script logic reachable from Karabiner `shell_command`s, timers or
+shell scripts without inventing a key chord. The handler is a Lua function
+(called like a keybind handler, with the window set) or a command string. Names
+are single words; registering a name again replaces the earlier handler. Only
+registered names are callable: arbitrary Lua functions are not exposed.
+
+```lua
+paneru.command("scratch_toggle", function(ws)
+  -- same body as a paneru.bind handler
+end)
+```
+
+```sh
+paneru send-cmd call scratch_toggle
+```
+
+An unknown name logs a warning and does nothing.
+
 ### Reading the Active Configuration (`paneru.config`)
 
 The active configuration is exposed on `paneru.config`, mirroring the `paneru.setup` schema (`paneru.config.options`, `paneru.config.padding`, `paneru.config.swipe`, `paneru.config.decorations`, `paneru.config.restore`, `paneru.config.windows`, and `paneru.config.default_workspaces`).

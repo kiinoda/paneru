@@ -308,6 +308,7 @@ fn load(source: &LuaSource, world: &Rc<DispatchWorld>) -> LuaRuntime {
         }),
     };
     set_lua_keybinds(runtime.published_keybinds());
+    super::set_lua_commands(runtime.published_commands());
     runtime
 }
 
@@ -327,6 +328,7 @@ fn reload(
     match LuaRuntime::from_file(path, world) {
         Ok(runtime) => {
             set_lua_keybinds(runtime.published_keybinds());
+            super::set_lua_commands(runtime.published_commands());
             // A reloaded `paneru.setup{...}` stays authoritative: if the
             // edited script dropped `setup`, keep the config already in
             // force rather than reverting to TOML.

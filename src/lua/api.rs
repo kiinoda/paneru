@@ -329,6 +329,17 @@ pub(super) fn install(
     };
     paneru.set("bind", bind)?;
 
+    // paneru.command(name, handler) — register a named handler that external
+    // tools run with `paneru send-cmd call <name>`. `handler` is a Lua function
+    // (receives a state snapshot, like a keybind) or a command string.
+    let command = {
+        let registry = Rc::clone(registry);
+        lua.create_function(move |_, (name, handler): (String, Value)| {
+            register_command(&registry, &name, handler)
+        })?
+    };
+    paneru.set("command", command)?;
+
     // Initialize `paneru.config` with the built-in defaults so scripts can read
     // `paneru.config.options.*` (and other sections) even before or without a
     // `paneru.setup` call.
@@ -422,6 +433,33 @@ fn register_bind(registry: &SharedRegistry, chord: &str, handler: Value) -> mlua
     let id = u32::try_from(registry.binds.len())
         .map_err(|_| mlua::Error::RuntimeError("paneru.bind: too many binds".into()))?;
     registry.keybinds.push((code, modifiers, id));
+    Ok(())
+}
+
+/// Registers one named command: validates the name and handler, and records
+/// the handler in the same id space as keybinds so dispatch is shared. A name
+/// registered again replaces the earlier handler.
+fn register_command(registry: &SharedRegistry, name: &str, handler: Value) -> mlua::Result<()> {
+    if name.is_empty() || name.chars().any(char::is_whitespace) {
+        return Err(mlua::Error::RuntimeError(format!(
+            "paneru.command: name must be a non-empty word, got '{name}'"
+        )));
+    }
+    match &handler {
+        Value::Function(_) | Value::String(_) => {}
+        other => {
+            return Err(mlua::Error::RuntimeError(format!(
+                "paneru.command: handler must be a function or command string, got {}",
+                other.type_name()
+            )));
+        }
+    }
+    let mut registry = registry.borrow_mut();
+    registry.binds.push(handler);
+    let id = u32::try_from(registry.binds.len())
+        .map_err(|_| mlua::Error::RuntimeError("paneru.command: too many handlers".into()))?;
+    registry.commands.retain(|(existing, _)| existing != name);
+    registry.commands.push((name.to_string(), id));
     Ok(())
 }
 

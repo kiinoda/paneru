@@ -418,4 +418,9 @@ pub enum Command {
     MenuBar(bool),
     /// Toggles the niri-style overview of every virtual workspace row.
     Overview,
+    /// Runs the Lua handler the script registered under this name with
+    /// `paneru.command(name, handler)`: `paneru send-cmd call <name>`. Lets
+    /// external tools (Karabiner `shell_command`s, timers, scripts) reach
+    /// script logic over the socket without a key press.
+    Call(String),
 }

@@ -114,7 +114,19 @@ pub fn dispatch_lua_events(worker: Option<Res<LuaWorker>>, mut reader: MessageRe
     worker.send_events(events);
 }
 
+/// Named handlers registered with `paneru.command`, as `(name, id)`. Published
+/// by the worker on every (re)load, read by [`command_lua_handler`].
+static LUA_COMMANDS: std::sync::LazyLock<arc_swap::ArcSwap<Vec<(String, u32)>>> =
+    std::sync::LazyLock::new(|| arc_swap::ArcSwap::from_pointee(Vec::new()));
+
+/// Replaces the named-command table (called on script load and hot reload).
+pub(crate) fn set_lua_commands(commands: Vec<(String, u32)>) {
+    LUA_COMMANDS.store(Arc::new(commands));
+}
+
 /// Handles `Command::Lua(id)` by handing the bound callback to the worker.
+/// `Command::Call(name)` (`paneru send-cmd call <name>`) is first resolved to
+/// the handler registered under that name with `paneru.command`.
 pub fn command_lua_handler(worker: Option<Res<LuaWorker>>, mut reader: MessageReader<Event>) {
     let Some(worker) = worker else {
         return;
@@ -125,6 +137,19 @@ pub fn command_lua_handler(worker: Option<Res<LuaWorker>>, mut reader: MessageRe
             Event::Command {
                 command: Command::Lua(id),
             } => Some(*id),
+            Event::Command {
+                command: Command::Call(name),
+            } => {
+                let id = LUA_COMMANDS
+                    .load()
+                    .iter()
+                    .find(|(registered, _)| registered == name)
+                    .map(|(_, id)| *id);
+                if id.is_none() {
+                    tracing::warn!("call '{name}': no paneru.command registered under this name");
+                }
+                id
+            }
             _ => None,
         })
         .collect();
